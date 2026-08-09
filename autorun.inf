@@ -1,12 +1,9 @@
-[AutoRun]
-label=PORTABLE-AGENT
+[autorun]
+label=Nerd Herd
 icon=icon.ico
+action=Avvia Nerd Herd (assistenza PC)
+open=start.bat
 
-[Content]
-MusicFiles=false
-PictureFiles=false
-VideoFiles=false
-
-; On modern Windows (7+), AutoRun is disabled for USB drives.
-; This file only sets the drive label and icon in File Explorer.
-; The user needs to double-click start.bat manually.
+; Nota: Windows blocca da anni l'autorun dalle chiavette USB, per sicurezza.
+; Questo file serve solo a dare nome e icona al drive in Esplora file: il
+; lanciatore start.bat va comunque avviato con un doppio clic.

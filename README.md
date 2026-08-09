@@ -1,171 +1,166 @@
-<p align="center">
-  <img src="assets/banner.svg" alt="Portable Agent USB" width="900"/>
-</p>
+# Nerd Herd
 
-<p align="center">
-  <strong>Run Claude Code and OpenAI Codex from a USB drive. No installation needed.</strong>
-</p>
+**Assistenza PC su una chiavetta USB.** La infili, la avvii, e hai un tecnico AI
+che ispeziona la macchina, trova cosa non va, installa quello che serve e ti
+scrive il rapporto per il cliente. Quando finisci la stacchi: sul PC non è
+rimasto installato niente.
 
-<p align="center">
-  <a href="https://github.com/bnovik0v/portable-agent-usb/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey.svg" alt="Platform">
-  <img src="https://img.shields.io/badge/node-v22-green.svg" alt="Node.js">
-  <img src="https://img.shields.io/badge/Claude%20Code-supported-orange.svg" alt="Claude Code">
-  <img src="https://img.shields.io/badge/OpenAI%20Codex-supported-brightgreen.svg" alt="OpenAI Codex">
-</p>
-
-<p align="center">
-  Plug in &rarr; Launch &rarr; Code &rarr; Unplug. No traces left on the host machine.
-</p>
+Gira su **Windows 10/11 e Linux** (x64). Nessuna installazione sul computer del
+cliente: Node.js, l'agente, la configurazione e i token stanno tutti sul drive.
 
 ---
 
-## Why?
+## A cosa serve
 
-You're at a friend's place. Their code is broken. You want to help — but installing Node.js, Claude Code, API keys... too much hassle on someone else's machine.
+Il caso d'uso è il PC portato in riparazione, con il sistema operativo che almeno
+si avvia. Al posto di aprire dieci finestre e ricordarsi a memoria l'ordine dei
+controlli, colleghi la chiavetta e chiedi: *"questo PC è lentissimo, guarda
+perché"*. L'agente esegue i controlli nell'ordine giusto, ti spiega cosa trova,
+chiede il permesso prima di toccare qualcosa, e alla fine produce un rapporto
+scritto da consegnare al cliente.
 
-**Portable Agent USB** is a flash drive with everything pre-loaded. Plug it in, open a terminal, and your AI coding agent is ready. When you're done, unplug — nothing was installed.
+Le procedure sono nelle **skill** (`config/.claude/skills/`): sono testo, quindi
+le leggi, le correggi e le adatti al tuo modo di lavorare senza toccare codice.
 
-## Features
-
-- **Zero install** — portable Node.js runs directly from the USB
-- **Claude Code + Codex CLI** — both agents, ready to use
-- **Cross-platform** — works on Windows and Linux (x64)
-- **OAuth support** — log in with your Claude Pro/Max or ChatGPT Plus subscription
-- **Your config travels with you** — CLAUDE.md, skills, and settings on the drive
-- **No traces** — all temp files, cache, and config stay on the USB
-
-## Quick Start
-
-### 1. Build the USB
-
-Format a USB drive as **exFAT**, then:
-
-```bash
-git clone https://github.com/bnovik0v/portable-agent-usb.git
-cd portable-agent-usb
-bash setup.sh /mnt/your-usb-drive
-```
-
-The script downloads Node.js for both platforms, installs Claude Code and Codex, and sets up the launcher scripts. Takes a few minutes.
-
-### 2. Authenticate
-
-**Option A: OAuth (recommended)**
-
-No API keys needed. Launch `claude` on first use — it opens a browser to log in. Your token is saved on the USB and works on any machine.
-
-```bash
-bash /mnt/your-usb-drive/start.sh
-# type 'claude' — log in via browser
-```
-
-**Option B: API keys**
-
-```bash
-# Edit the key files on the USB
-nano /mnt/your-usb-drive/config/env.sh       # Linux
-notepad config\env.bat                         # Windows
-```
-
-```
-ANTHROPIC_API_KEY=sk-ant-...
-OPENAI_API_KEY=sk-...
-```
-
-> Both methods can coexist. If an API key is present, it takes priority over OAuth.
-
-### 3. Use it
-
-**Windows** — plug in, open the drive in File Explorer, double-click `start.bat`
-
-**Linux** — plug in, open a terminal:
-
-```bash
-bash /media/$USER/AGENT-USB/start.sh
-```
-
-```
- ======================================
-  Portable Agent USB
- ======================================
-  Type 'claude' for Claude Code
-  Type 'codex'  for OpenAI Codex
-  Type 'exit'   to close
- ======================================
-```
-
-### 4. Customize (optional)
-
-| What | Where |
+| Skill | Quando |
 |---|---|
-| Global instructions | `config/.claude/CLAUDE.md` |
-| Skills | `config/.claude/skills/` |
-| Startup behavior | `start.sh` / `start.bat` |
+| `diagnosi` | Punto di partenza: identifica la macchina e smista sul problema giusto |
+| `pc-lento` | Il caso più comune: RAM, avvio automatico, disco, temperature |
+| `dischi` | Spazio esaurito, salute SMART, cosa sta occupando i giga |
+| `rete` | Non naviga: scheda, IP, gateway, DNS, proxy |
+| `avvio` | Non parte, parte male, si blocca, errori nei log |
+| `pulizia` | Recupero spazio in sicurezza, con stima prima e conferma |
+| `malware-sospetto` | Avvii anomali, browser dirottato — segnala, non promette di disinfettare |
+| `rapporto` | Il documento finale per il cliente |
 
-## How It Works
+## Regole di condotta
+
+Sono in `config/.claude/CLAUDE.md` e valgono su ogni macchina:
+
+- **si guarda prima di toccare**: la diagnosi è in sola lettura, le modifiche si
+  chiedono una per una;
+- **i dati del cliente non si toccano**: mai cancellare documenti, foto, profili;
+- **niente "approva tutto"**: su una macchina che non conosci è l'unica rete di
+  sicurezza che hai;
+- **si dice cosa esce dal PC**: la diagnosi manda al modello nomi di file, log e
+  configurazioni. Il cliente ha diritto di saperlo prima.
+
+## Preparare la chiavetta
+
+Serve una macchina **Linux** con `curl` e `unzip` (la tua, non quella del
+cliente) e una chiavetta formattata **exFAT** — è l'unico formato che Windows e
+Linux leggono e scrivono entrambi senza trucchi.
+
+```bash
+git clone <questo-repo> nerd-herd
+cd nerd-herd
+bash setup.sh /media/$USER/NERDHERD
+```
+
+Scarica Node.js per i due sistemi, installa gli agenti, copia skill e lanciatori,
+e alla fine verifica che ogni pezzo sia a posto.
+
+**Serve una chiavetta da almeno 4 GB.** L'occupazione reale è ~2,1 GB, quasi tutta
+negli agenti — che vanno duplicati per i due sistemi, e con i symlink risolti
+perché exFAT non li supporta:
+
+| | |
+|---|---|
+| Node.js (Linux + Windows) | ~290 MB |
+| Claude Code (Linux + Windows) | ~1,1 GB |
+| Codex CLI (Linux + Windows) | ~650 MB |
+| skill, regole, lanciatori | < 1 MB |
+
+Se lo spazio è poco, si può togliere uno dei due agenti dalla chiavetta: sono
+indipendenti.
+
+**Per provare senza chiavetta** (utile mentre si sviluppa):
+
+```bash
+bash setup.sh --prova ./prova-drive
+```
+
+Costruisce tutto in una cartella locale invece che sul drive. Verificato così:
+il `setup.sh` arriva in fondo e i binari copiati partono col Node portabile
+(`claude 2.1.226`, `codex-cli 0.147.0` al momento della prova).
+
+## Accesso
+
+Due strade, conviventi. Se c'è una chiave API, quella vince sull'OAuth.
+
+**Abbonamento (OAuth)** — lanci `claude` o `codex` la prima volta, si apre il
+browser, fai login. Il token resta sulla chiavetta e funziona su ogni macchina.
+
+**Chiave API** — la scrivi in `config/env.sh` (Linux) e `config/env.bat`
+(Windows).
+
+> Per l'uso professionale conviene la **chiave API a consumo**: la revochi in
+> dieci secondi se sospetti che sia girata, la limiti, e la fatturi. Un
+> abbonamento personale usato per lavorare su macchine di terzi è un'altra cosa.
+>
+> E in ogni caso: un PC portato in riparazione è **spesso già compromesso**. Il
+> token sulla chiavetta è un file di testo che qualsiasi malware legge. Tienilo
+> in conto quando scegli quale credenziale portarti in giro.
+
+## Usarla
+
+**Windows** — infili, apri il drive, doppio clic su `start.bat`.
+
+**Linux** — `bash /media/$USER/NERDHERD/start.sh`
+
+Parte un menu: diagnosi guidata, chat libera, rapporto, o shell nuda per chi sa
+già cosa vuole.
+
+## Com'è fatta
 
 ```
-USB Drive (exFAT)
+Chiavetta (exFAT)
 ├── bin/
-│   ├── linux/node-v22.x/     ← Portable Node.js
+│   ├── linux/node-v22.x/      <- Node.js portabile
 │   └── win/node-v22.x/
 ├── tools/
-│   ├── linux/{claude,codex}/  ← npm packages per platform
-│   └── win/{claude,codex}/
+│   ├── linux/{claude-code,codex}/
+│   └── win/{claude-code,codex}/
 ├── config/
-│   ├── .claude/               ← Your config, skills, auth token
-│   └── env.sh / env.bat       ← API keys (optional)
-├── temp/                      ← All temp/cache stays here
-├── start.sh                   ← Linux launcher
-└── start.bat                  ← Windows launcher
+│   ├── .claude/
+│   │   ├── CLAUDE.md          <- regole di condotta
+│   │   └── skills/            <- le procedure di diagnosi
+│   ├── AGENTS.md              <- le stesse regole, per codex
+│   └── env.sh / env.bat       <- chiavi API (opzionale)
+├── temp/                      <- cache e temporanei, tutto qui
+├── start.sh                   <- lanciatore Linux
+└── start.bat                  <- lanciatore Windows
 ```
 
-The launcher scripts set `PATH`, `CLAUDE_CONFIG_DIR`, `TMPDIR`, `APPDATA`, and other env vars to point everything at the USB. Nothing touches the host filesystem.
+I lanciatori spostano `PATH`, `CLAUDE_CONFIG_DIR`, `TMPDIR`, `APPDATA`,
+`LOCALAPPDATA` e `XDG_CONFIG_HOME` sulla chiavetta, così cache, configurazioni e
+credenziali non finiscono nel profilo utente del cliente.
 
-## No Traces
+Restano tracce a livello di sistema operativo (la cronologia dei dispositivi USB
+nel registro di Windows, i log di mount su Linux): sono inevitabili e innocue.
 
-| What stays clean | How |
-|---|---|
-| No programs installed | Portable Node.js runs from USB |
-| No files in user profile | APPDATA / HOME / TEMP redirected to USB |
-| No npm cache on host | `NPM_CONFIG_CACHE` on USB |
-| No config on host | `CLAUDE_CONFIG_DIR` on USB |
-| Auth tokens portable | OAuth credentials saved on USB, not host |
+## Limiti, detti chiaramente
 
-> OS-level artifacts (USB device history in Windows registry, mount logs on Linux) are unavoidable and harmless.
+- **solo x64.** Su ARM e sui PC a 32 bit non parte: Node.js non ha più build a
+  32 bit. Per quelle macchine serve un'altra strada.
+- **serve internet sul PC del cliente.** Se il guasto è "non va la rete"
+  l'agente non parte: usa l'hotspot del telefono.
+- **niente avvio automatico.** Windows blocca l'autorun da USB da anni: il
+  lanciatore lo clicchi tu.
+- **USB 2.0 è lenta.** L'avvio di Node ci mette qualche secondo. Meglio 3.0.
+- **su Windows i pacchetti sono installati da Linux** (`npm --os=win32`). Se
+  `claude` va in crash, si lancia `setup-windows.bat` una volta su un Windows.
+- **non è un antivirus.** La skill `malware-sospetto` segnala le anomalie, non
+  bonifica: per quello serve uno strumento vero.
 
-## Requirements
+## Crediti
 
-| Requirement | Details |
-|---|---|
-| USB drive | 1 GB+ (USB 3.0 recommended) |
-| Host PC | Windows 10/11 or Linux, x64 |
-| Setup machine | Linux with `curl` and `unzip` |
-| Auth | API keys **or** Claude Pro/Max / ChatGPT Plus subscription |
+Parte da [portable-agent-usb](https://github.com/bnovik0v/portable-agent-usb) di
+bnovik0v (licenza MIT): da lì vengono l'impianto della chiavetta portabile e la
+ridirezione delle variabili d'ambiente. Nerd Herd cambia lo scopo — da agente di
+coding portatile a cassetta degli attrezzi per l'assistenza — aggiungendo le
+procedure di diagnosi, le regole di condotta e il menu di avvio.
 
-## Limitations
+## Licenza
 
-- **x64 only** — ARM devices not supported
-- **No auto-run** — modern OSes block USB auto-execution for security; you click the launcher once
-- **USB 2.0 is slow** — Node.js startup takes a few seconds; use USB 3.0
-- **Windows cross-install** — if `claude` crashes on Windows, run `setup-windows.bat` on a Windows machine once to reinstall native binaries
-
-## Contributing
-
-Contributions welcome! Some ideas:
-
-- macOS support
-- ARM64 support
-- Encrypted API key storage
-- Auto-update mechanism for Claude Code / Codex versions
-
-## License
-
-[MIT](LICENSE)
-
----
-
-<p align="center">
-  <sub>Built for developers who help friends debug at 2 AM.</sub>
-</p>
+[MIT](LICENSE), come l'originale.
