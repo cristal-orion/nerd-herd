@@ -57,11 +57,18 @@ fi
 
 banner() {
     clear 2>/dev/null || true
-    cat <<'FINE'
-
-  ███  NERD HERD  ███   assistenza PC su chiavetta
-
-FINE
+    # Il disegno grande e' 75 colonne x 39 righe: si mostra solo se ci sta,
+    # altrimenti il menu finirebbe fuori schermo. Fallback a due gradini.
+    local cols righe
+    cols=$(tput cols 2>/dev/null || echo 80)
+    righe=$(tput lines 2>/dev/null || echo 24)
+    if [ "$cols" -ge 76 ] && [ "$righe" -ge 46 ] && [ -f "$USB/banner.txt" ]; then
+        cat "$USB/banner.txt"
+    elif [ "$cols" -ge 62 ] && [ -f "$USB/banner-small.txt" ]; then
+        cat "$USB/banner-small.txt"
+    else
+        printf '\n  == NERD HERD ==  assistenza PC su chiavetta\n\n'
+    fi
     echo "  Sistema:  $(uname -srm)"
     if [ -r /etc/os-release ]; then
         echo "  Distro:   $(grep -m1 PRETTY_NAME /etc/os-release | cut -d'"' -f2)"

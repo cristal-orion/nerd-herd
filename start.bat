@@ -45,26 +45,39 @@ for %%D in (appdata localappdata npm-cache node-cache rapporti) do (
 )
 if not exist "%USB%\config\.codex" mkdir "%USB%\config\.codex" 2>nul
 
+REM ── benvenuto: una volta sola, non a ogni giro di menu ──
+REM cmd.exe accetta il ridimensionamento (serve per un disegno di 39 righe);
+REM Windows Terminal lo ignora e al massimo il disegno scorre: innocuo.
+mode con: cols=90 lines=48 >nul 2>&1
+cls
+if exist "%USB%\banner.txt" (
+    type "%USB%\banner.txt"
+) else (
+    echo.
+    echo   == NERD HERD ==  assistenza PC su chiavetta
+    echo.
+)
+
+REM sistema operativo: PowerShell, non wmic (rimosso dai Windows 11 recenti)
+set "OSNAME="
+for /f "delims=" %%A in ('powershell -NoProfile -Command "(Get-CimInstance Win32_OperatingSystem).Caption" 2^>nul') do set "OSNAME=%%A"
+if defined OSNAME echo   Sistema:   %OSNAME%
+echo   Chiavetta: %USB%
+
 REM ── la chiavetta è scrivibile? ──
 echo prova> "%USB%\temp\.prova" 2>nul
 if not exist "%USB%\temp\.prova" (
-    echo ATTENZIONE: la chiavetta sembra in sola lettura.
-    echo Credenziali e rapporti non potranno essere salvati.
     echo.
+    echo   ATTENZIONE: la chiavetta sembra in sola lettura.
+    echo   Credenziali e rapporti non potranno essere salvati.
 ) else (
     del "%USB%\temp\.prova" 2>nul
 )
 
-:menu
-cls
-echo.
-echo   ###  NERD HERD  ###   assistenza PC su chiavetta
-echo.
-for /f "tokens=2 delims==" %%A in ('wmic os get Caption /value 2^>nul ^| find "="') do set "OSNAME=%%A"
-if defined OSNAME echo   Sistema:   %OSNAME%
-echo   Chiavetta: %USB%
 if "%ANTHROPIC_API_KEY%"=="YOUR_KEY_HERE" echo   Nessuna chiave API: al primo avvio si fa il login dal browser.
 if not defined ANTHROPIC_API_KEY echo   Nessuna chiave API: al primo avvio si fa il login dal browser.
+
+:menu
 echo.
 echo   1^) Diagnosi guidata      parte dalla scheda della macchina e smista
 echo   2^) Chat libera           l'agente, senza istruzioni iniziali
@@ -77,35 +90,46 @@ echo.
 set "scelta="
 set /p "scelta=  scelta> "
 
-if "%scelta%"=="1" (
-    claude "Usa la skill diagnosi: sono al PC di un cliente, fai la scheda della macchina e dimmi da dove partire."
-    goto menu
-)
-if "%scelta%"=="2" ( claude & goto menu )
-if "%scelta%"=="3" (
-    claude "Usa la skill rapporto e prepara il documento per il cliente con quello che abbiamo trovato e fatto."
-    goto menu
-)
-if "%scelta%"=="4" ( codex & goto menu )
-if "%scelta%"=="5" (
-    echo   (scrivi 'exit' per tornare qui^)
-    cmd /k "cd /d %USB%"
-    goto menu
-)
-if "%scelta%"=="6" (
-    echo.
-    echo   Procedure disponibili (config\.claude\skills\):
-    for /d %%S in ("%USB%\config\.claude\skills\*") do echo     %%~nxS
-    echo.
-    echo   Sono file di testo: leggili e correggili come vuoi.
-    echo.
-    pause
-    goto menu
-)
+if "%scelta%"=="1" goto diagnosi
+if "%scelta%"=="2" goto chat
+if "%scelta%"=="3" goto rapporto
+if "%scelta%"=="4" goto codex
+if "%scelta%"=="5" goto shell
+if "%scelta%"=="6" goto procedure
 if "%scelta%"=="0" goto fine
 if /i "%scelta%"=="q" goto fine
 echo   scelta non valida
-timeout /t 1 >nul
+goto menu
+
+:diagnosi
+claude "Usa la skill diagnosi: sono al PC di un cliente, fai la scheda della macchina e dimmi da dove partire."
+goto menu
+
+:chat
+claude
+goto menu
+
+:rapporto
+claude "Usa la skill rapporto e prepara il documento per il cliente con quello che abbiamo trovato e fatto."
+goto menu
+
+:codex
+codex
+goto menu
+
+:shell
+echo   (scrivi 'exit' per tornare qui^)
+cmd /k "cd /d %USB%"
+goto menu
+
+:procedure
+echo.
+echo   Procedure disponibili (config\.claude\skills\):
+for /d %%S in ("%USB%\config\.claude\skills\*") do echo     %%~nxS
+echo.
+echo   Sono file di testo: leggili e correggili come vuoi.
+echo.
+pause
 goto menu
 
 :fine

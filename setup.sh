@@ -116,6 +116,8 @@ echo "==> Copio i lanciatori..."
 cp "$SCRIPT_DIR/start.sh" "$USB/start.sh"
 cp "$SCRIPT_DIR/start.bat" "$USB/start.bat"
 cp "$SCRIPT_DIR/autorun.inf" "$USB/autorun.inf"
+cp "$SCRIPT_DIR/banner.txt" "$USB/banner.txt"
+cp "$SCRIPT_DIR/banner-small.txt" "$USB/banner-small.txt"
 cp "$SCRIPT_DIR/setup-windows.bat" "$USB/setup-windows.bat"
 cp "$SCRIPT_DIR/icon.ico" "$USB/icon.ico" 2>/dev/null || true
 
@@ -184,6 +186,7 @@ fi
 controlla "Node.js Windows" "$USB/bin/win/node-v${NODE_VERSION}-win-x64/node.exe"
 controlla "Claude Code (Linux)" "$USB/tools/linux/claude-code/node_modules/.bin/claude"
 controlla "Codex CLI (Linux)" "$USB/tools/linux/codex/node_modules/.bin/codex"
+controlla "banner" "$USB/banner.txt"
 controlla "regole Claude" "$USB/config/.claude/CLAUDE.md"
 controlla "regole Codex" "$USB/config/.codex/AGENTS.md"
 if [ "$N_SKILL" -lt 8 ]; then
