@@ -1,223 +1,104 @@
 #!/usr/bin/env bash
-# Nerd Herd — prepara la chiavetta di assistenza.
-#
-#   bash setup.sh /media/$USER/NERDHERD     scrive sulla chiavetta (exFAT)
-#   bash setup.sh --prova ./prova-drive     costruisce in una cartella locale
-#                                           (per provare senza chiavetta)
-#
-# Da eseguire su una macchina LINUX con curl e unzip: la tua, non quella del
-# cliente. Scarica Node.js per Linux e per Windows e installa gli agenti.
+# Preparazione una tantum su Linux; nessun download durante l'avvio sul cliente.
 set -euo pipefail
-
-NODE_VERSION="22.14.0"
-STAGING="/tmp/nerd-herd-staging"
+NODE_VERSION="22.22.0"
+CODEX_VERSION="0.171.0"
 PROVA=0
-
-if [ "${1:-}" = "--prova" ]; then
-    PROVA=1
-    shift
-fi
-USB="${1:-}"
+WITH_CLAUDE=0
+USB=""
+for arg in "$@"; do
+    case "$arg" in
+        --prova) PROVA=1 ;;
+        --with-claude) WITH_CLAUDE=1 ;;
+        --*) echo "Opzione sconosciuta: $arg"; exit 1 ;;
+        *) if [ -n "$USB" ]; then echo "Specifica una sola destinazione."; exit 1; fi; USB="$arg" ;;
+    esac
+done
 if [ -z "$USB" ]; then
-    echo "Uso: bash setup.sh /percorso/chiavetta"
-    echo "     bash setup.sh --prova ./cartella-di-prova"
+    echo "Uso: bash setup.sh [--prova] [--with-claude] /percorso/drive"
     exit 1
 fi
-
+if [ "$(uname -sm)" != "Linux x86_64" ]; then
+    echo "La preparazione richiede Linux x64."; exit 1
+fi
+for command in curl unzip tar sha256sum realpath; do
+    command -v "$command" >/dev/null || { echo "Manca $command sul PC di preparazione."; exit 1; }
+done
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+USB="$(realpath -m -- "$USB")"
+case "$SCRIPT_DIR/" in "$USB/"*) echo "Destinazione non valida: usa una sottocartella dedicata o la chiavetta."; exit 1 ;; esac
+if [ "$USB" = "$HOME" ] || [ "$USB" = "/" ]; then echo "Destinazione troppo ampia."; exit 1; fi
 if [ "$PROVA" -eq 1 ]; then
     mkdir -p "$USB"
-    USB="$(cd "$USB" && pwd)"
-    echo "==> MODALITA' PROVA: costruisco in una cartella locale, non su chiavetta"
 elif [ ! -d "$USB" ]; then
-    echo "Errore: $USB non e' una cartella. Monta prima la chiavetta."
-    echo "(per provare senza chiavetta: bash setup.sh --prova ./prova-drive)"
-    exit 1
+    echo "Monta prima la chiavetta, oppure usa --prova per una cartella locale."; exit 1
 fi
+STAGING=$(mktemp -d /tmp/nerd-herd-build-XXXXXX)
+trap 'rm -rf -- "$STAGING"' EXIT
+echo "==> Nerd Herd in: $USB (Node $NODE_VERSION, Codex $CODEX_VERSION)"
+mkdir -p "$USB"/{bin/{linux,win},tools/{linux,win},app,config/.codex,config/.claude/skills,temp/rapporti}
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-echo "==> Nerd Herd — preparazione in: $USB"
-echo "    Node.js: $NODE_VERSION      staging: $STAGING"
-echo ""
-
-# ── copia risolvendo i symlink (exFAT non li supporta) ───────────────
-copy_resolved() {
-    rm -rf "$2"
-    cp -rL "$1" "$2"
-}
-
-# ── struttura delle cartelle ─────────────────────────────────────────
-echo "==> Creo la struttura..."
-mkdir -p "$USB"/{bin/{win,linux},tools/{win/{claude-code,codex},linux/{claude-code,codex}},config/.claude/skills,config/.codex,temp/rapporti}
-
-# residui di configurazione corrotta da esecuzioni precedenti
-rm -f "$USB/config/.claude/.claude.json" "$USB/config/.claude/.credentials.json" 2>/dev/null || true
-mkdir -p "$STAGING"/{node-linux,tools-linux/{claude-code,codex},tools-win/{claude-code,codex}}
-
-# ── Node.js per Linux ────────────────────────────────────────────────
-if [ ! -d "$USB/bin/linux/node-v${NODE_VERSION}-linux-x64" ]; then
-    echo "==> Scarico Node.js $NODE_VERSION per Linux..."
-    curl -fSL --progress-bar \
-        "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
-        | tar -xJ -C "$STAGING/node-linux/"
-    echo "==> Copio Node.js Linux (risolvo i symlink)..."
-    copy_resolved "$STAGING/node-linux/node-v${NODE_VERSION}-linux-x64" \
-                  "$USB/bin/linux/node-v${NODE_VERSION}-linux-x64"
-else
-    echo "==> Node.js Linux gia' presente, salto."
-fi
-
-# ── Node.js per Windows ──────────────────────────────────────────────
-if [ ! -d "$USB/bin/win/node-v${NODE_VERSION}-win-x64" ]; then
-    echo "==> Scarico Node.js $NODE_VERSION per Windows..."
-    TMP_ZIP=$(mktemp /tmp/node-win-XXXXXX.zip)
-    curl -fSL --progress-bar \
-        "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-win-x64.zip" \
-        -o "$TMP_ZIP"
-    unzip -q "$TMP_ZIP" -d "$USB/bin/win/"
-    rm "$TMP_ZIP"
-else
-    echo "==> Node.js Windows gia' presente, salto."
-fi
-
-LINUX_NPM="$STAGING/node-linux/node-v${NODE_VERSION}-linux-x64/bin/npm"
-if [ ! -x "$LINUX_NPM" ]; then
-    # Node era gia' sulla chiavetta: uso quello per gli npm install
-    LINUX_NPM="$USB/bin/linux/node-v${NODE_VERSION}-linux-x64/bin/npm"
-    export PATH="$USB/bin/linux/node-v${NODE_VERSION}-linux-x64/bin:$PATH"
-else
-    export PATH="$STAGING/node-linux/node-v${NODE_VERSION}-linux-x64/bin:$PATH"
-fi
-
-# ── agenti per Linux ─────────────────────────────────────────────────
-installa() {   # $1=staging $2=destinazione $3=pacchetto $4=etichetta $5=extra npm
-    if [ -d "$2/node_modules" ]; then
-        echo "==> $4 gia' installato, salto."
+download_node() {
+    local platform="$1" archive="$2" folder="$3"
+    if [ -e "$USB/bin/$platform/$folder" ]; then
+        echo "==> Node $platform gia presente, verifico a fine setup."
         return
     fi
-    echo "==> Installo $4..."
-    # shellcheck disable=SC2086
-    (cd "$1" && "$LINUX_NPM" init -y --silent >/dev/null 2>&1 && "$LINUX_NPM" install $5 "$3")
-    echo "    copio sulla destinazione (risolvo i symlink)..."
-    copy_resolved "$1" "$2"
+    curl -fSL --retry 2 "https://nodejs.org/dist/v$NODE_VERSION/$archive" -o "$STAGING/$archive"
+    curl -fsSL --retry 2 "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt" -o "$STAGING/checksums"
+    (cd "$STAGING" && awk -v name="$archive" '$2 == name { print; found=1 } END { if (!found) exit 1 }' checksums | sha256sum --check --status)
+    if [ "$platform" = linux ]; then tar -xJf "$STAGING/$archive" -C "$STAGING";
+    else unzip -q "$STAGING/$archive" -d "$STAGING"; fi
+    cp -rL "$STAGING/$folder" "$USB/bin/$platform/$folder"
 }
+download_node linux "node-v$NODE_VERSION-linux-x64.tar.xz" "node-v$NODE_VERSION-linux-x64"
+download_node win "node-v$NODE_VERSION-win-x64.zip" "node-v$NODE_VERSION-win-x64"
+NODE_BIN="$USB/bin/linux/node-v$NODE_VERSION-linux-x64/bin/node"
+NPM_CLI="$USB/bin/linux/node-v$NODE_VERSION-linux-x64/lib/node_modules/npm/bin/npm-cli.js"
+export PATH="$(dirname "$NODE_BIN"):$PATH"
+export NPM_CONFIG_CACHE="$STAGING/npm-cache"
 
-installa "$STAGING/tools-linux/claude-code" "$USB/tools/linux/claude-code" \
-         "@anthropic-ai/claude-code" "Claude Code (Linux)" ""
-installa "$STAGING/tools-linux/codex" "$USB/tools/linux/codex" \
-         "@openai/codex" "Codex CLI (Linux)" ""
-installa "$STAGING/tools-win/claude-code" "$USB/tools/win/claude-code" \
-         "@anthropic-ai/claude-code" "Claude Code (Windows)" "--os=win32 --cpu=x64"
-installa "$STAGING/tools-win/codex" "$USB/tools/win/codex" \
-         "@openai/codex" "Codex CLI (Windows)" "--os=win32 --cpu=x64"
-
-# ── lanciatori ───────────────────────────────────────────────────────
-echo "==> Copio i lanciatori..."
-cp "$SCRIPT_DIR/start.sh" "$USB/start.sh"
-cp "$SCRIPT_DIR/start.bat" "$USB/start.bat"
-cp "$SCRIPT_DIR/autorun.inf" "$USB/autorun.inf"
-cp "$SCRIPT_DIR/banner.txt" "$USB/banner.txt"
-cp "$SCRIPT_DIR/banner-small.txt" "$USB/banner-small.txt"
-cp "$SCRIPT_DIR/setup-windows.bat" "$USB/setup-windows.bat"
-cp "$SCRIPT_DIR/icon.ico" "$USB/icon.ico" 2>/dev/null || true
-
-# ── procedure di diagnosi e regole di condotta ───────────────────────
-# Le skill si aggiornano SEMPRE (sono la parte versionata del progetto).
-echo "==> Copio le procedure di diagnosi..."
-rm -rf "$USB/config/.claude/skills"
-cp -rL "$SCRIPT_DIR/config/.claude/skills" "$USB/config/.claude/skills"
-N_SKILL=$(find "$USB/config/.claude/skills" -name SKILL.md | wc -l)
-echo "    $N_SKILL procedure installate"
-
-# Le regole di condotta si copiano solo se mancano: se le hai adattate al tuo
-# modo di lavorare, un nuovo setup non te le sovrascrive.
-for coppia in ".claude/CLAUDE.md" ".codex/AGENTS.md"; do
-    if [ ! -f "$USB/config/$coppia" ]; then
-        cp "$SCRIPT_DIR/config/$coppia" "$USB/config/$coppia"
-        echo "    installato config/$coppia"
-    else
-        echo "    config/$coppia esiste gia', non lo sovrascrivo"
+install_agent() {
+    local platform="$1" name="$2" package="$3" target="$4"
+    local dest="$USB/tools/$platform/$name"
+    if [ -d "$dest/node_modules" ]; then
+        echo "==> $name $platform gia presente; non sovrascrivo."
+        return
     fi
+    local stage="$STAGING/$platform-$name"
+    mkdir -p "$stage"
+    echo "==> Preparo $name per $target..."
+    "$NODE_BIN" "$NPM_CLI" install --prefix "$stage" --os="$target" --cpu=x64 \
+        --include=optional --ignore-scripts --no-audit --no-fund "$package"
+    mkdir -p "$dest"
+    cp -rL "$stage/." "$dest/"
+}
+install_agent linux codex "@openai/codex@$CODEX_VERSION" linux
+install_agent win codex "@openai/codex@$CODEX_VERSION" win32
+if [ "$WITH_CLAUDE" -eq 1 ]; then
+    install_agent linux claude-code "@anthropic-ai/claude-code" linux
+    install_agent win claude-code "@anthropic-ai/claude-code" win32
+fi
+
+echo "==> Copio lanciatori e procedure; conservo credenziali e configurazioni."
+for file in start.sh start.bat autorun.inf banner.txt banner-small.txt README.md; do
+    cp "$SCRIPT_DIR/$file" "$USB/$file"
+done
+cp "$SCRIPT_DIR"/app/*.mjs "$USB/app/"
+cp "$SCRIPT_DIR/app/package.json" "$SCRIPT_DIR/app/package-lock.json" "$USB/app/"
+echo "==> Preparo il generatore QR sulla chiavetta..."
+"$NODE_BIN" "$NPM_CLI" ci --prefix "$USB/app" --omit=dev --ignore-scripts --no-audit --no-fund
+cp -rL "$SCRIPT_DIR/config/.claude/skills/." "$USB/config/.claude/skills/"
+for file in .claude/CLAUDE.md .codex/AGENTS.md .codex/config.toml; do
+    if [ ! -f "$USB/config/$file" ]; then cp "$SCRIPT_DIR/config/$file" "$USB/config/$file"; fi
 done
 
-# ── modelli per le chiavi API ────────────────────────────────────────
-if [ ! -f "$USB/config/env.sh" ]; then
-    echo "==> Creo i file per le chiavi API..."
-    cat > "$USB/config/env.sh" << 'ENVEOF'
-# Chiavi API (facoltative: con l'abbonamento OAuth non servono).
-# Per l'uso professionale conviene la chiave a consumo: si revoca e si limita.
-export ANTHROPIC_API_KEY="YOUR_KEY_HERE"
-export OPENAI_API_KEY="YOUR_KEY_HERE"
-ENVEOF
-    cat > "$USB/config/env.bat" << 'ENVEOF'
-REM Chiavi API (facoltative: con l'abbonamento OAuth non servono).
-set "ANTHROPIC_API_KEY=YOUR_KEY_HERE"
-set "OPENAI_API_KEY=YOUR_KEY_HERE"
-ENVEOF
-else
-    echo "==> File delle chiavi gia' presenti, non li sovrascrivo."
-fi
-
-# ── scrittura su disco ───────────────────────────────────────────────
-if [ "$PROVA" -eq 0 ]; then
-    echo "==> Scarico i buffer sulla chiavetta..."
-    sync
-fi
-
-# ── verifica ─────────────────────────────────────────────────────────
-echo "==> Verifico..."
-FAIL=0
-controlla() {   # $1=descrizione $2=percorso
-    if [ -s "$2" ]; then
-        echo "    $1: OK ($(du -h "$2" | cut -f1))"
-    else
-        echo "    ERRORE: $1 manca o e' vuoto ($2)"
-        FAIL=1
-    fi
-}
-
-NODE_BIN="$USB/bin/linux/node-v${NODE_VERSION}-linux-x64/bin/node"
-if file "$NODE_BIN" 2>/dev/null | grep -q "ELF 64-bit"; then
-    echo "    Node.js Linux: OK"
-else
-    echo "    ERRORE: il binario Node.js Linux e' corrotto!"
-    FAIL=1
-fi
-controlla "Node.js Windows" "$USB/bin/win/node-v${NODE_VERSION}-win-x64/node.exe"
-controlla "Claude Code (Linux)" "$USB/tools/linux/claude-code/node_modules/.bin/claude"
-controlla "Codex CLI (Linux)" "$USB/tools/linux/codex/node_modules/.bin/codex"
-controlla "banner" "$USB/banner.txt"
-controlla "regole Claude" "$USB/config/.claude/CLAUDE.md"
-controlla "regole Codex" "$USB/config/.codex/AGENTS.md"
-if [ "$N_SKILL" -lt 8 ]; then
-    echo "    ERRORE: trovate solo $N_SKILL procedure (attese 8)"
-    FAIL=1
-else
-    echo "    Procedure di diagnosi: OK ($N_SKILL)"
-fi
-
-if [ "$FAIL" -eq 1 ]; then
-    echo ""
-    echo "ERRORE: verifica fallita. Cancella il componente guasto e rilancia setup.sh."
-    exit 1
-fi
-
-rm -rf "$STAGING"
-
-cat <<FINE
-
-=========================================
-  Nerd Herd pronta in: $USB
-=========================================
-
-Prossimi passi:
-  1. Accesso, una delle due:
-     a) OAuth: avvia e fai login dal browser (abbonamento Claude o ChatGPT)
-     b) chiave API: modifica config/env.sh e config/env.bat
-  2. Adatta le regole in config/.claude/CLAUDE.md se vuoi
-  3. Espelli la chiavetta in sicurezza
-
-Uso:
-  Windows: doppio clic su start.bat
-  Linux:   bash $USB/start.sh
-FINE
+echo "==> Verifico i pacchetti per entrambi i sistemi..."
+"$NODE_BIN" "$USB/app/verify-bundle.mjs" "$USB" "$CODEX_VERSION"
+bash "$USB/start.sh" --check
+if [ "$PROVA" -eq 0 ]; then sync; fi
+echo
+echo "Pronta in: $USB"
+echo "1. Avvia start.sh e scegli A per accedere con ChatGPT dal telefono, oppure K per la chiave API."
+echo "2. Espelli la chiavetta. Sul PC successivo: start.bat (Windows) o bash start.sh (Linux)."
+echo "Accesso e sessioni restano sul drive. Il login effettivo richiede il tuo intervento."

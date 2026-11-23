@@ -1,5 +1,10 @@
 # Portable Agent USB Drive — Design
 
+> Documento storico del progetto iniziale. Per il launcher Codex portabile,
+> l'autenticazione su file, i limiti Windows e i comandi attuali, vedi
+> [README.md](../../README.md). Gli esempi e le stime sotto non descrivono
+> necessariamente l'implementazione corrente.
+
 ## Goal
 
 A USB flash drive you plug into any Windows or Linux PC to get a ready-to-use Claude Code + Codex CLI terminal. No installation on the host. Unplug and go.

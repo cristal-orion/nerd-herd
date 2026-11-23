@@ -98,4 +98,5 @@ per la volta dopo.
 
 Rileggi il rapporto e togli il gergo che è rimasto. Poi ricorda al tecnico due
 cose: **riprendere la chiavetta**, e — se sono state usate credenziali o token —
-che sul PC del cliente non è rimasto niente.
+di custodire il drive: le credenziali sono salvate sulla chiavetta, ma sistema
+operativo, browser e strumenti eseguiti possono avere lasciato tracce sul PC.

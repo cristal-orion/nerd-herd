@@ -6,3 +6,15 @@ config/env.sh
 config/env.bat
 node_modules/
 *.ico
+prova-drive/
+dist/
+config/.codex/*
+!config/.codex/AGENTS.md
+!config/.codex/config.toml
+config/.codex-db/
+config/.codex-state-backup-*/
+config/.claude/.credentials.json
+config/.claude/.claude.json
+.env
+.env.*
+auth.json

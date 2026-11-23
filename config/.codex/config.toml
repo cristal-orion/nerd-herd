@@ -1,0 +1,5 @@
+# Il launcher impone file anche se questa impostazione viene cambiata.
+cli_auth_credentials_store = "file"
+sandbox_mode = "read-only"
+approval_policy = "on-request"
+model = "gpt-6.2-sol"

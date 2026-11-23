@@ -37,8 +37,9 @@ perché. Se basta guardare nomi e dimensioni, non aprire il contenuto.
 ## Le procedure
 
 Le procedure di diagnosi dettagliate, con i comandi per Windows e per Linux, sono
-in `../.claude/skills/` sulla chiavetta — sono file di testo, leggili quando
-servono:
+in `$NERD_HERD_ROOT/config/.claude/skills/` sulla chiavetta (su Windows usa la
+variabile d'ambiente `NERD_HERD_ROOT`). Il messaggio iniziale indica anche il
+percorso assoluto: sono file di testo, leggili quando servono.
 
 | File | Quando |
 |---|---|

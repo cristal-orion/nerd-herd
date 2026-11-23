@@ -1,166 +1,164 @@
 # Nerd Herd
 
-**Assistenza PC su una chiavetta USB.** La infili, la avvii, e hai un tecnico AI
-che ispeziona la macchina, trova cosa non va, installa quello che serve e ti
-scrive il rapporto per il cliente. Quando finisci la stacchi: sul PC non è
-rimasto installato niente.
+Codex per l’assistenza PC, avviabile da chiavetta USB con abbonamento ChatGPT
+oppure chiave API. Node e Codex sono inclusi: il PC ospite non deve avere npm,
+Node, Python o Codex installati. Il menu è in italiano e apre la TUI ufficiale
+di Codex nel terminale.
 
-Gira su **Windows 10/11 e Linux** (x64). Nessuna installazione sul computer del
-cliente: Node.js, l'agente, la configurazione e i token stanno tutti sul drive.
+## Preparazione
 
----
-
-## A cosa serve
-
-Il caso d'uso è il PC portato in riparazione, con il sistema operativo che almeno
-si avvia. Al posto di aprire dieci finestre e ricordarsi a memoria l'ordine dei
-controlli, colleghi la chiavetta e chiedi: *"questo PC è lentissimo, guarda
-perché"*. L'agente esegue i controlli nell'ordine giusto, ti spiega cosa trova,
-chiede il permesso prima di toccare qualcosa, e alla fine produce un rapporto
-scritto da consegnare al cliente.
-
-Le procedure sono nelle **skill** (`config/.claude/skills/`): sono testo, quindi
-le leggi, le correggi e le adatti al tuo modo di lavorare senza toccare codice.
-
-| Skill | Quando |
-|---|---|
-| `diagnosi` | Punto di partenza: identifica la macchina e smista sul problema giusto |
-| `pc-lento` | Il caso più comune: RAM, avvio automatico, disco, temperature |
-| `dischi` | Spazio esaurito, salute SMART, cosa sta occupando i giga |
-| `rete` | Non naviga: scheda, IP, gateway, DNS, proxy |
-| `avvio` | Non parte, parte male, si blocca, errori nei log |
-| `pulizia` | Recupero spazio in sicurezza, con stima prima e conferma |
-| `malware-sospetto` | Avvii anomali, browser dirottato — segnala, non promette di disinfettare |
-| `rapporto` | Il documento finale per il cliente |
-
-## Regole di condotta
-
-Sono in `config/.claude/CLAUDE.md` e valgono su ogni macchina:
-
-- **si guarda prima di toccare**: la diagnosi è in sola lettura, le modifiche si
-  chiedono una per una;
-- **i dati del cliente non si toccano**: mai cancellare documenti, foto, profili;
-- **niente "approva tutto"**: su una macchina che non conosci è l'unica rete di
-  sicurezza che hai;
-- **si dice cosa esce dal PC**: la diagnosi manda al modello nomi di file, log e
-  configurazioni. Il cliente ha diritto di saperlo prima.
-
-## Preparare la chiavetta
-
-Serve una macchina **Linux** con `curl` e `unzip` (la tua, non quella del
-cliente) e una chiavetta formattata **exFAT** — è l'unico formato che Windows e
-Linux leggono e scrivono entrambi senza trucchi.
-
-```bash
-git clone <questo-repo> nerd-herd
-cd nerd-herd
-bash setup.sh /media/$USER/NERDHERD
-```
-
-Scarica Node.js per i due sistemi, installa gli agenti, copia skill e lanciatori,
-e alla fine verifica che ogni pezzo sia a posto.
-
-**Serve una chiavetta da almeno 4 GB.** L'occupazione reale è ~2,1 GB, quasi tutta
-negli agenti — che vanno duplicati per i due sistemi, e con i symlink risolti
-perché exFAT non li supporta:
-
-| | |
-|---|---|
-| Node.js (Linux + Windows) | ~290 MB |
-| Claude Code (Linux + Windows) | ~1,1 GB |
-| Codex CLI (Linux + Windows) | ~650 MB |
-| skill, regole, lanciatori | < 1 MB |
-
-Se lo spazio è poco, si può togliere uno dei due agenti dalla chiavetta: sono
-indipendenti.
-
-**Per provare senza chiavetta** (utile mentre si sviluppa):
+Sul tuo PC **Linux x64**, con internet, `curl`, `unzip`, `tar` e `sha256sum`:
 
 ```bash
 bash setup.sh --prova ./prova-drive
 ```
 
-Costruisce tutto in una cartella locale invece che sul drive. Verificato così:
-il `setup.sh` arriva in fondo e i binari copiati partono col Node portabile
-(`claude 2.1.226`, `codex-cli 0.147.0` al momento della prova).
+Prepara una cartella completa con i componenti per **Linux x64 e Windows x64**.
+Le versioni sono fissate nel setup (Node 22.22.0, Codex 0.171.0). I download Node
+sono verificati con i checksum ufficiali; npm verifica l’integrità dei pacchetti.
 
-## Accesso
+Per preparare direttamente una chiavetta già montata:
 
-Due strade, conviventi. Se c'è una chiave API, quella vince sull'OAuth.
-
-**Abbonamento (OAuth)** — lanci `claude` o `codex` la prima volta, si apre il
-browser, fai login. Il token resta sulla chiavetta e funziona su ogni macchina.
-
-**Chiave API** — la scrivi in `config/env.sh` (Linux) e `config/env.bat`
-(Windows).
-
-> Per l'uso professionale conviene la **chiave API a consumo**: la revochi in
-> dieci secondi se sospetti che sia girata, la limiti, e la fatturi. Un
-> abbonamento personale usato per lavorare su macchine di terzi è un'altra cosa.
->
-> E in ogni caso: un PC portato in riparazione è **spesso già compromesso**. Il
-> token sulla chiavetta è un file di testo che qualsiasi malware legge. Tienilo
-> in conto quando scegli quale credenziale portarti in giro.
-
-## Usarla
-
-**Windows** — infili, apri il drive, doppio clic su `start.bat`.
-
-**Linux** — `bash /media/$USER/NERDHERD/start.sh`
-
-Parte un menu: diagnosi guidata, chat libera, rapporto, o shell nuda per chi sa
-già cosa vuole.
-
-## Com'è fatta
-
+```bash
+bash setup.sh /media/tuo-utente/NERDHERD
 ```
-Chiavetta (exFAT)
-├── bin/
-│   ├── linux/node-v22.x/      <- Node.js portabile
-│   └── win/node-v22.x/
-├── tools/
-│   ├── linux/{claude-code,codex}/
-│   └── win/{claude-code,codex}/
+
+Il setup non formatta il drive. Consigliata una chiavetta USB 3 da almeno 4 GB,
+formattata exFAT per condividerla tra Windows e Linux. I symlink vengono risolti
+durante la copia. Su Linux il mount deve consentire l’esecuzione (`exec`): un
+mount `noexec` blocca anche i binari portabili.
+
+## Accesso una volta, sulla chiavetta
+
+Avvia la cartella preparata sul tuo PC:
+
+```bash
+bash prova-drive/start.sh
+```
+
+- **A — ChatGPT dal telefono (predefinito):** il terminale mostra un QR,
+  il link e il codice dispositivo. Scansiona il QR dal telefono, accedi al tuo
+  account e inserisci il codice. Il QR apre la pagina; il codice va inserito
+  a mano. Il link testuale rimane disponibile come alternativa.
+  Lascia il terminale aperto fino alla conferma. L'accesso con codice dispositivo
+  va abilitato nelle impostazioni di sicurezza ChatGPT, se disponibile per il
+  tuo account. Il tasto D resta un alias dello stesso metodo.
+
+  Il QR è generato localmente con una libreria inclusa nel drive, senza servizi
+  esterni. Se il terminale è troppo stretto, allarga la finestra prima del login.
+- **B — Browser di questo PC:** alternativa esplicita che apre il browser locale.
+- **K — Chiave API:** inseriscila nel campo nascosto. Viene passata a Codex via
+  stdin e salvata sul drive, senza scriverla nella riga di comando.
+
+L’accesso rimane in `config/.codex/auth.json`, con memorizzazione su file
+esplicitamente selezionata. Le successive aperture riutilizzano quell’accesso.
+Se hai preparato una cartella locale, copia **tutta `prova-drive`, inclusi i
+file nascosti**, sulla chiavetta dopo il login. Non basta copiare questo repo.
+
+Il login del Codex installato sul tuo PC non viene importato automaticamente:
+accedi dal launcher portabile per inizializzare la chiavetta. Le vecchie chiavi
+in `config/env.sh` / `env.bat` non vengono più caricate: usa K.
+
+Il metodo scelto sostituisce quello precedente; l’API **ha fatturazione a
+consumo separata dall’abbonamento ChatGPT**. L’accesso salvato non garantisce
+credito disponibile o validità online: scadenza, revoca o impostazioni
+dell’account possono richiedere un nuovo login. Dettagli nella
+[documentazione ufficiale sull’autenticazione](https://learn.chatgpt.com/docs/auth).
+
+`auth.json` contiene credenziali in chiaro: chi legge la chiavetta può usarle.
+Un PC compromesso può leggerle anche durante l’utilizzo. Non condividere il
+drive autenticato; dal menu **L** puoi rimuoverne l’accesso.
+
+## Sul PC da assistere
+
+**Windows:** apri la cartella sulla chiavetta e fai doppio clic su `start.bat`.
+
+**Linux:** esegui `bash /percorso/chiavetta/start.sh`.
+
+Il menu mostra lo stato dell’accesso salvato e permette di aprire Codex, avviare
+la diagnosi guidata, scegliere una sessione da riprendere o preparare il rapporto.
+Per un rapporto con il contesto della diagnosi, riprendi quella sessione e chiedi
+di scriverlo. L’opzione Rapporto apre una nuova chat e chiede quali risultati usare.
+
+La ripresa mostra le sessioni presenti sul drive: scegli quella del cliente
+corretto. Se il drive ha cambiato lettera o percorso, verifica i vecchi riferimenti
+prima di eseguire comandi. Ogni avvio crea una cartella di lavoro distinta.
+
+Opzioni disponibili su entrambi i lanciatori:
+
+| Opzione | Funzione |
+|---|---|
+| `--check` | Verifica avvio dei componenti, scrittura e stato locale del login, senza chiamare il modello |
+| `--codex` | Apre direttamente Codex se l’accesso è salvato |
+| `--login` | Login ChatGPT con codice dispositivo, da completare sul telefono |
+| `--device-login` | Alias di `--login` |
+| `--browser-login` | Login alternativo dal browser di questo PC |
+
+Serve internet per usare il modello. Nessun autorun: il lanciatore va aperto
+manualmente. Al termine chiudi le sessioni ed espelli il drive.
+
+## Dati e permessi
+
+```text
+prova-drive/
+├── start.bat / start.sh
+├── app/                       menu e gestione ambiente
+├── bin/{win,linux}/            Node portabile
+├── tools/{win,linux}/codex/     Codex con binari nativi separati
 ├── config/
-│   ├── .claude/
-│   │   ├── CLAUDE.md          <- regole di condotta
-│   │   └── skills/            <- le procedure di diagnosi
-│   ├── AGENTS.md              <- le stesse regole, per codex
-│   └── env.sh / env.bat       <- chiavi API (opzionale)
-├── temp/                      <- cache e temporanei, tutto qui
-├── start.sh                   <- lanciatore Linux
-└── start.bat                  <- lanciatore Windows
+│   ├── .codex/                 credenziali, istruzioni e sessioni Codex
+│   ├── .codex-db/{linux,win}/   database SQLite separati per sistema
+│   └── .claude/skills/         procedure condivise, utilizzate da Codex
+└── temp/
+    ├── lavori/                cartelle di lavoro
+    └── rapporti/              documenti per i clienti
 ```
 
-I lanciatori spostano `PATH`, `CLAUDE_CONFIG_DIR`, `TMPDIR`, `APPDATA`,
-`LOCALAPPDATA` e `XDG_CONFIG_HOME` sulla chiavetta, così cache, configurazioni e
-credenziali non finiscono nel profilo utente del cliente.
+Le procedure coprono diagnosi, PC lento, dischi, rete, avvio, pulizia, sospetto
+malware e rapporto. Le regole sono in `config/.codex/AGENTS.md`: diagnosi in sola
+lettura, interventi spiegati e confermati dal tecnico, tutela dei dati del cliente.
+Codex parte con sandbox `read-only` e approvazioni `on-request`. Scrivere un
+rapporto o modificare il PC può richiedere approvazione.
 
-Restano tracce a livello di sistema operativo (la cronologia dei dispositivi USB
-nel registro di Windows, i log di mount su Linux): sono inevitabili e innocue.
+Il launcher indirizza configurazione Codex, cache e temporanei sul drive; su
+Windows anche AppData. Non modifica HOME o USERPROFILE del cliente. Non promette
+assenza di tracce: sistema operativo, browser del login e programmi eseguiti
+dall’agente possono lasciare log o altri dati sul PC.
 
-## Limiti, detti chiaramente
+Su Windows seleziona la sandbox **unelevated**, evitando la preparazione della
+sandbox elevated che crea utenti e regole di sistema. La modalità unelevated
+è meno isolata e può comunque applicare permessi ACL; policy aziendali o il
+filesystem del drive possono impedirne l’utilizzo. Il launcher non installa
+WSL e non disattiva automaticamente la sandbox. Vedi la
+[documentazione Windows](https://learn.chatgpt.com/docs/windows/windows-sandbox).
 
-- **solo x64.** Su ARM e sui PC a 32 bit non parte: Node.js non ha più build a
-  32 bit. Per quelle macchine serve un'altra strada.
-- **serve internet sul PC del cliente.** Se il guasto è "non va la rete"
-  l'agente non parte: usa l'hotspot del telefono.
-- **niente avvio automatico.** Windows blocca l'autorun da USB da anni: il
-  lanciatore lo clicchi tu.
-- **USB 2.0 è lenta.** L'avvio di Node ci mette qualche secondo. Meglio 3.0.
-- **su Windows i pacchetti sono installati da Linux** (`npm --os=win32`). Se
-  `claude` va in crash, si lancia `setup-windows.bat` una volta su un Windows.
-- **non è un antivirus.** La skill `malware-sospetto` segnala le anomalie, non
-  bonifica: per quello serve uno strumento vero.
+La base prevista è Windows 11; Windows 10 aggiornato è supportato da Codex su
+base best effort. ARM, macOS e sistemi a 32 bit non sono inclusi. Git, strumenti
+SMART e altri programmi di diagnosi non sono inclusi: se mancano, l’agente deve
+segnalarlo e chiedere prima di installare qualcosa.
 
-## Crediti
+## Sviluppo e verifica
 
-Parte da [portable-agent-usb](https://github.com/bnovik0v/portable-agent-usb) di
-bnovik0v (licenza MIT): da lì vengono l'impianto della chiavetta portabile e la
-ridirezione delle variabili d'ambiente. Nerd Herd cambia lo scopo — da agente di
-coding portatile a cassetta degli attrezzi per l'assistenza — aggiungendo le
-procedure di diagnosi, le regole di condotta e il menu di avvio.
+```bash
+npm ci --prefix app
+node --test tests/*.test.mjs
+bash -n setup.sh start.sh
+bash prova-drive/start.sh --check
+```
 
-## Licenza
+I test offline verificano isolamento delle credenziali, input API via stdin,
+percorsi con spazi, cambio del percorso USB, timeout e conservazione dei dati.
+Il setup verifica anche la presenza dei binari Windows nativi, ma non li esegue
+da Linux. Prima dell’uso operativo serve una prova su Windows reale e sul drive
+exFAT effettivo, oltre al login con il tuo account.
 
-[MIT](LICENSE), come l'originale.
+Ripetere il setup conserva credenziali, rapporti e configurazioni, aggiorna il
+launcher e le procedure, e verifica i pacchetti già presenti. Per cambiare
+versione prepara una nuova cartella: il setup non rimuove installazioni esistenti.
+`--with-claude` conserva la possibilità di includere anche i pacchetti Claude;
+il menu di questa versione è dedicato a Codex.
+
+## Crediti e licenza
+
+Derivato da [portable-agent-usb](https://github.com/bnovik0v/portable-agent-usb).
+Licenza [MIT](LICENSE).
