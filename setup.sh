@@ -2,7 +2,7 @@
 # Preparazione una tantum su Linux; nessun download durante l'avvio sul cliente.
 set -euo pipefail
 NODE_VERSION="22.22.0"
-CODEX_VERSION="0.171.0"
+CODEX_VERSION="0.174.0"
 PROVA=0
 WITH_CLAUDE=0
 USB=""
@@ -87,7 +87,7 @@ done
 cp "$SCRIPT_DIR"/app/*.mjs "$USB/app/"
 cp "$SCRIPT_DIR/app/package.json" "$SCRIPT_DIR/app/package-lock.json" "$USB/app/"
 echo "==> Preparo il generatore QR sulla chiavetta..."
-"$NODE_BIN" "$NPM_CLI" ci --prefix "$USB/app" --omit=dev --ignore-scripts --no-audit --no-fund
+"$NODE_BIN" "$NPM_CLI" ci --prefix "$USB/app" --omit=dev --ignore-scripts --no-bin-links --no-audit --no-fund
 cp -rL "$SCRIPT_DIR/config/.claude/skills/." "$USB/config/.claude/skills/"
 for file in .claude/CLAUDE.md .codex/AGENTS.md .codex/config.toml; do
     if [ ! -f "$USB/config/$file" ]; then cp "$SCRIPT_DIR/config/$file" "$USB/config/$file"; fi

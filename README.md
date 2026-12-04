@@ -14,7 +14,7 @@ bash setup.sh --prova ./prova-drive
 ```
 
 Prepara una cartella completa con i componenti per **Linux x64 e Windows x64**.
-Le versioni sono fissate nel setup (Node 22.22.0, Codex 0.171.0). I download Node
+Le versioni sono fissate nel setup (Node 22.22.0, Codex 0.174.0). I download Node
 sono verificati con i checksum ufficiali; npm verifica l’integrità dei pacchetti.
 
 Per preparare direttamente una chiavetta già montata:
